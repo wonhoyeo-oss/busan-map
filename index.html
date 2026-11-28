@@ -12,7 +12,7 @@ VOICE: 친절한 관광 안내소 — 짧고 분명하게
 IDEA: 부산 바다 관광 안내 지도 한 장
 PICTURE: 지도 자체가 그림 (행사 핀 + 맛집 핀)
 COLOUR: 깊은 바다색 + 흰색 + 산호색 포인트
-LAYOUT: 왼쪽 목록, 오른쪽 지도 / 모바일은 지도 위, 목록 아래
+LAYOUT: 왼쪽 지도, 오른쪽 목록 / 모바일은 지도 위, 목록 아래
 */
 :root{
   --sea:#0b3a5b; --sea2:#14557f; --coral:#ff6b4a; --sand:#f6f3ee;
@@ -28,8 +28,8 @@ header{background:var(--sea);color:#fff;padding:20px max(4vw,16px)}
 header h1{margin:0;font-size:clamp(24px,3vw,32px);line-height:1.15}
 header p{margin:6px 0 0;color:#cfe0ec;font-size:15px}
 
-main{display:grid;grid-template-columns:minmax(0,380px) minmax(0,1fr);height:calc(100vh - 140px);min-height:560px}
-aside{background:var(--card);border-right:1px solid var(--line);overflow-y:auto;padding:16px}
+main{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,380px);height:calc(100vh - 140px);min-height:560px}
+aside{background:var(--card);border-left:1px solid var(--line);order:2;overflow-y:auto;padding:16px}
 #map{width:100%;height:100%;background:#dde6ec;display:flex;align-items:center;justify-content:center;text-align:center;padding:24px;color:var(--muted)}
 
 h2{font-size:17px;margin:18px 0 8px}
@@ -64,7 +64,7 @@ footer p{margin:2px 0}
 @media(max-width:800px){
   main{grid-template-columns:1fr;height:auto}
   #map{height:55vh;order:-1}
-  aside{border-right:0}
+  aside{border-left:0}
 }
 </style>
 </head>
@@ -272,6 +272,7 @@ window.initMap = async function(){
       center: { lat: 35.1379, lng: 129.0956 }, zoom: 12,
       mapId: "DEMO_MAP_ID", // 실제 배포 시 Cloud Console에서 만든 Map ID로 교체
       clickableIcons: false,
+      gestureHandling: "greedy", // Ctrl 없이 스크롤로 확대/축소
     });
     infoWindow = new InfoWindow();
 
