@@ -78,14 +78,14 @@ footer p{margin:2px 0}
 <main>
   <aside>
     <h2>문화 행사</h2>
-    <p class="note">목록에서 Tab·Enter 키로도 고를 수 있어요. 행사 정보는 예시 데이터입니다.</p>
+    <p class="note">목록에서 Tab·Enter 키로도 고를 수 있어요. <span id="eventNote">행사 정보를 불러오는 중…</span></p>
     <div class="filters" id="filters"></div>
     <ul id="eventList"></ul>
 
     <h2 id="foodTitle">근처 맛집</h2>
     <p class="note">추천 기준: 구글 평점 3.5 이상 · 리뷰 10개 이상 · 반경 500m (광고·협찬 없음)</p>
     <div id="foodList"><p class="status">위에서 행사를 선택해 주세요.</p></div>
-    <p class="credit">맛집 평점·리뷰 정보 제공: Google</p>
+    <p class="credit">행사 정보 제공: 한국관광공사 TourAPI · 맛집 평점·리뷰 정보 제공: Google</p>
   </aside>
 
   <div id="map" role="region" aria-label="지도">지도를 불러오는 중…</div>
@@ -94,6 +94,7 @@ footer p{margin:2px 0}
 <footer>
   <p>이 서비스는 이름·전화번호 등 개인정보를 받지 않으며, 맛집 데이터는 저장하지 않고 매번 새로 조회합니다.</p>
   <p>평점은 조작되었거나 최신이 아닐 수 있고, 한국에서는 구글맵 길찾기가 지원되지 않아 카카오맵 길찾기 링크를 제공합니다.</p>
+  <p>행사 정보 출처: 한국관광공사 TourAPI(공공데이터포털). 행사 일정은 바뀔 수 있으니 공식 안내를 확인하세요.</p>
   <p>잘못된 정보 신고: <span id="contact"></span></p>
 </footer>
 
@@ -101,13 +102,15 @@ footer p{margin:2px 0}
 {
 // ===== 설정 =====
 const GOOGLE_MAPS_API_KEY = "AIzaSyBVDjwb55yDqy2RvEEnUk6Yhoaif_5vMaI";
+const TOUR_API_KEY = "7d382e750159ea7e05b288521570d42209a44bd3fc2e45d90555c8a4b6f1184c
+";
 const CONTACT_EMAIL = "wonhoyeo@gmail.com";
 const MIN_RATING = 3.5;
 const MIN_REVIEWS = 10;
 const RADIUS = 500; // 미터
 
-// ===== 예시 행사 데이터 (실제 서비스에서는 부산시·한국관광공사 공공데이터 API로 교체) =====
-const EVENTS = [
+// ===== 예시 행사 데이터 (TourAPI를 못 불러올 때만 사용) =====
+const SAMPLE_EVENTS = [
   {id:"e1", name:"광안리 드론라이트쇼", cat:"축제", when:"주말 저녁 (일정은 공식 안내 확인)", place:"광안리해수욕장", lat:35.1532, lng:129.1187},
   {id:"e2", name:"해운대 빛축제", cat:"축제", when:"겨울 시즌", place:"해운대해수욕장", lat:35.1587, lng:129.1604},
   {id:"e3", name:"자갈치 축제", cat:"축제", when:"가을 시즌", place:"자갈치시장 일대", lat:35.0967, lng:129.0305},
@@ -117,7 +120,56 @@ const EVENTS = [
   {id:"e7", name:"부산문화회관 공연", cat:"공연", when:"연중", place:"부산문화회관", lat:35.1275, lng:129.0935},
   {id:"e8", name:"감천문화마을 골목 투어", cat:"관광", when:"상시", place:"감천문화마을", lat:35.0975, lng:129.0106},
 ];
-const CATS = ["전체","축제","전시","공연","관광"];
+let EVENTS = SAMPLE_EVENTS;
+let CATS = ["전체","축제","전시","공연","관광"];
+
+// ===== 한국관광공사 TourAPI: 부산 축제·행사 =====
+const ymd = d => d.getFullYear() + String(d.getMonth()+1).padStart(2,"0") + String(d.getDate()).padStart(2,"0");
+const dot = s => s ? s.slice(0,4) + "." + s.slice(4,6) + "." + s.slice(6,8) : "";
+
+async function loadTourEvents(){
+  const note = document.querySelector("#eventNote");
+  if (!TOUR_API_KEY || TOUR_API_KEY.startsWith("여기에")){
+    note.textContent = "TourAPI 키가 없어 예시 데이터를 보여 주고 있어요.";
+    return;
+  }
+  const today = new Date();
+  const from = new Date(today); from.setDate(from.getDate() - 90); // 진행 중인 행사도 잡기 위해 90일 전부터 조회
+  const url = "https://apis.data.go.kr/B551011/KorService2/searchFestival2"
+    + "?serviceKey=" + encodeURIComponent(TOUR_API_KEY)
+    + "&MobileOS=WEB&MobileApp=BusanCultureFoodMap&_type=json&arrange=A"
+    + "&numOfRows=100&pageNo=1&lDongRegnCd=26"   // 26 = 부산광역시
+    + "&eventStartDate=" + ymd(from);
+  try{
+    const res = await fetch(url);
+    const data = await res.json();
+    let items = data?.response?.body?.items?.item || [];
+    if (!Array.isArray(items)) items = [items];
+    const t = ymd(today);
+    const list = items
+      .filter(it => it.mapx && it.mapy && (it.eventenddate || "") >= t)   // 끝난 행사 제외, 좌표 없는 행사 제외
+      .map(it => ({
+        id: "t" + it.contentid,
+        name: it.title,
+        cat: (it.eventstartdate || "") <= t ? "진행 중" : "예정",
+        when: dot(it.eventstartdate) + " ~ " + dot(it.eventenddate),
+        place: it.addr1 || "주소 정보 없음",
+        lat: Number(it.mapy), lng: Number(it.mapx),
+      }))
+      .sort((a, b) => a.when.localeCompare(b.when));
+    if (!list.length){
+      note.textContent = "지금 조회되는 부산 축제·행사가 없어 예시 데이터를 보여 주고 있어요.";
+      return;
+    }
+    EVENTS = list;
+    CATS = ["전체","진행 중","예정"];
+    currentCat = "전체";
+    note.textContent = "한국관광공사 TourAPI에서 불러온 부산 축제·행사 " + list.length + "건 (오늘 기준 종료 전)";
+  }catch(err){
+    console.error("TourAPI 오류:", err);
+    note.textContent = "공공데이터를 불러오지 못해 예시 데이터를 보여 주고 있어요. (F12 콘솔 확인)";
+  }
+}
 
 // ===== 상태 =====
 let map, infoWindow, AdvMarker, PinEl, PlaceCls, RankPref;
@@ -260,6 +312,19 @@ function openInfo(marker, p, name, dist){
   infoWindow.open({ map, anchor: marker });
 }
 
+function drawEventMarkers(){
+  if (!map) return;
+  Object.values(eventMarkers).forEach(m => m.map = null);
+  eventMarkers = {};
+  EVENTS.forEach(ev => {
+    const pin = new PinEl({ background:"#0b3a5b", borderColor:"#062236", glyphColor:"#fff", scale:1.1 });
+    const m = new AdvMarker({ map, position:{lat:ev.lat, lng:ev.lng}, title: ev.name + " (" + ev.place + ")", content: pin.element, gmpClickable: true });
+    m.addListener("click", () => selectEvent(ev));
+    eventMarkers[ev.id] = m;
+  });
+  renderEvents();
+}
+
 // ===== 구글맵 초기화 =====
 window.initMap = async function(){
   try{
@@ -276,13 +341,7 @@ window.initMap = async function(){
     });
     infoWindow = new InfoWindow();
 
-    EVENTS.forEach(ev => {
-      const pin = new PinEl({ background:"#0b3a5b", borderColor:"#062236", glyphColor:"#fff", scale:1.1 });
-      const m = new AdvMarker({ map, position:{lat:ev.lat, lng:ev.lng}, title: ev.name + " (" + ev.place + ")", content: pin.element, gmpClickable: true });
-      m.addListener("click", () => selectEvent(ev));
-      eventMarkers[ev.id] = m;
-    });
-    renderEvents();
+    drawEventMarkers();
   }catch(err){
     console.error(err);
     $("#map").textContent = "지도를 불러오지 못했어요. API 키와 Maps JavaScript API 사용 설정을 확인해 주세요.";
@@ -296,6 +355,7 @@ window.gm_authFailure = () => {
 // ===== 시작 =====
 renderFilters();
 renderEvents();
+loadTourEvents().then(() => { renderFilters(); renderEvents(); drawEventMarkers(); });
 
 if (!GOOGLE_MAPS_API_KEY || GOOGLE_MAPS_API_KEY.startsWith("여기에")){
   $("#map").textContent = "index.html 상단의 GOOGLE_MAPS_API_KEY에 구글 API 키를 넣으면 지도가 나타나요.";
