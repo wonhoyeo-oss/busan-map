@@ -29,7 +29,7 @@ header h1{margin:0;font-size:clamp(24px,3vw,32px);line-height:1.15}
 header p{margin:6px 0 0;color:#cfe0ec;font-size:15px}
 
 main{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,380px);height:calc(100vh - 140px);min-height:560px}
-aside{background:var(--card);border-right:1px solid var(--line);order:2;overflow-y:auto;padding:16px}
+aside{background:var(--card);border-left:1px solid var(--line);order:2;overflow-y:auto;padding:16px}
 #map{width:100%;height:100%;background:#dde6ec;display:flex;align-items:center;justify-content:center;text-align:center;padding:24px;color:var(--muted)}
 
 h2{font-size:17px;margin:18px 0 8px}
@@ -64,7 +64,7 @@ footer p{margin:2px 0}
 @media(max-width:800px){
   main{grid-template-columns:1fr;height:auto}
   #map{height:55vh;order:-1}
-  aside{border-right:0}
+  aside{border-left:0}
 }
 </style>
 </head>
@@ -100,7 +100,7 @@ footer p{margin:2px 0}
 <script>
 {
 // ===== 설정 =====
-const GOOGLE_MAPS_API_KEY = "AIzaSyBVDjwb55yDqy2RvEEnUk6Yhoaif_5vMaI";
+const GOOGLE_MAPS_API_KEY = "여기에_API_키를_넣으세요";
 const CONTACT_EMAIL = "your-email@example.com";
 const MIN_RATING = 3.5;
 const MIN_REVIEWS = 10;
@@ -272,7 +272,7 @@ window.initMap = async function(){
       center: { lat: 35.1379, lng: 129.0956 }, zoom: 12,
       mapId: "DEMO_MAP_ID", // 실제 배포 시 Cloud Console에서 만든 Map ID로 교체
       clickableIcons: false,
-      gestureHandling: "greedy",
+      gestureHandling: "greedy", // Ctrl 없이 스크롤로 확대/축소
     });
     infoWindow = new InfoWindow();
 
